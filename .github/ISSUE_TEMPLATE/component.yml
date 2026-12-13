@@ -1,0 +1,14 @@
+name: 部品
+description: 複数画面で使い回す
+labels: ["部品"]
+body:
+  - type: textarea
+    attributes: 
+      label: 使う画面
+  - type: textarea
+    attributes:
+      label: 受け取る値
+  - type: textarea
+    attributes:
+      label: 完了条件
+      
