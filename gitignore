@@ -1,0 +1,13 @@
+# 学習記録（各自のPCだけに置く）
+.learning/
+
+# 環境変数・鍵
+.env
+.env.*
+!.env.example
+
+# 依存パッケージ
+node_modules/
+
+# Mac
+.DS_Store
