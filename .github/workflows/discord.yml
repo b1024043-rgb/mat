@@ -2,13 +2,14 @@ name: Discord通知
 
 on:
   issues:
-    types: [opened]
+    types: [opened, closed, reopened]
 
 permissions:
   issues: write
 
 jobs:
   thread:
+    if: github.event.action == 'opened'
     runs-on: ubuntu-latest
     steps:
       - name: Discordのフォーラムにスレッドを立てる
@@ -21,6 +22,41 @@ jobs:
         run: |
           name=$(printf '#%s %s' "$NUMBER" "$TITLE")
           body=$(jq -n --arg n "$name" --arg c "$URL" '{thread_name: $n[0:100], content: $c}')
-          res=$(curl -sf -H "Content-Type: application/json" -d "$body" "$WEBHOOK?wait=true")
-          tid=$(echo "$res" | jq -r .channel_id)
+          res=$(curl -s -H "Content-Type: application/json" -d "$body" "$WEBHOOK?wait=true")
+          echo "$res"
+          tid=$(echo "$res" | jq -re .channel_id)
           gh issue comment "$NUMBER" -R "$GITHUB_REPOSITORY" --body "discord-thread-id: $tid"
+
+  notify:
+    if: github.event.action != 'opened'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 同じスレッドに状態の変化を書き込む
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          NUMBER: ${{ github.event.issue.number }}
+          ACTION: ${{ github.event.action }}
+          REASON: ${{ github.event.issue.state_reason }}
+          URL: ${{ github.event.issue.html_url }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tid=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate \
+            --jq '.[] | select(.body | startswith("discord-thread-id: ")) | .body' \
+            | head -n 1 | sed 's/discord-thread-id: //')
+          if [ -z "$tid" ]; then
+            echo "スレッドIDのコメントが見つからないので何もしない"
+            exit 0
+          fi
+          case "$ACTION" in
+            closed)
+              msg="Closed（完了）"
+              if [ "$REASON" = "not_planned" ]; then msg="Closed（やらないことにした）"; fi
+              ;;
+            reopened)
+              msg="Reopened（再開）"
+              ;;
+          esac
+          body=$(jq -n --arg m "$msg" --arg u "$URL" '{content: ($m + "\n" + $u)}')
+          res=$(curl -s -H "Content-Type: application/json" -d "$body" "$WEBHOOK?thread_id=$tid&wait=true")
+          echo "$res"
+          echo "$res" | jq -e .id > /dev/null
