@@ -35,6 +35,8 @@ post() {
 
 title_of()    { api "repos/$REPO/issues/$1" --jq .title; }
 url_of()      { echo "https://github.com/$REPO/issues/$1"; }
+# Discord で押せるリンクにする。<> で囲むと、リンクの下に大きなプレビューが出ない
+link_of()     { printf '[#%s %s](<%s>)' "$1" "$2" "$(url_of "$1")"; }
 # 親がいないときは GitHub が「見つからない」と返すので、そのときは何も返さない
 parent_of()   {
   local p
@@ -72,13 +74,20 @@ target_thread() {
 }
 
 # 子タスクの一覧を、親のスレッドに書き込む
+# Discord は1回に2000文字までなので、長いときは分けて送る
 post_children() {
-  local n="$1" tid="$2" list
-  list=$(api "repos/$REPO/issues/$n/sub_issues" --paginate \
-    --jq '.[] | "- #\(.number) \(.title)（\(if .state == "open" then "未完了" else "完了" end)）"')
-  if [ -n "$list" ]; then
-    post "$tid" "子タスクの一覧
-$list" > /dev/null
+  local n="$1" tid="$2" line chunk="子タスクの一覧"
+  while IFS= read -r line; do
+    if [ $((${#chunk} + ${#line} + 1)) -gt 1900 ]; then
+      post "$tid" "$chunk" > /dev/null
+      chunk=""
+    fi
+    chunk="${chunk:+$chunk
+}$line"
+  done < <(api "repos/$REPO/issues/$n/sub_issues" --paginate \
+    --jq '.[] | "- [#\(.number) \(.title)](<\(.html_url)>)（\(if .state == "open" then "未完了" else "完了" end)）"')
+  if [ "$chunk" != "子タスクの一覧" ] && [ -n "$chunk" ]; then
+    post "$tid" "$chunk" > /dev/null
   fi
 }
 
@@ -90,8 +99,7 @@ case "$EVENT_ACTION" in
       ensure_thread "$NUMBER" > /dev/null
     else
       tid=$(target_thread "$NUMBER")
-      post "$tid" "子タスク追加：#$NUMBER $TITLE
-$(url_of "$NUMBER")" > /dev/null
+      post "$tid" "子タスク追加：$(link_of "$NUMBER" "$TITLE")" > /dev/null
     fi
     ;;
 
@@ -104,15 +112,14 @@ $(url_of "$NUMBER")" > /dev/null
       msg="Closed（完了）"
     fi
     tid=$(target_thread "$NUMBER")
-    post "$tid" "#$NUMBER $TITLE
-$msg" > /dev/null
+    post "$tid" "$msg：$(link_of "$NUMBER" "$TITLE")" > /dev/null
     ;;
 
   edited)
     # 本文だけの編集では何もしない
     if [ -z "${OLD_TITLE:-}" ]; then exit 0; fi
     tid=$(target_thread "$NUMBER")
-    post "$tid" "タイトル変更：#$NUMBER
+    post "$tid" "タイトル変更：$(link_of "$NUMBER" "$TITLE")
 「$OLD_TITLE」から「$TITLE」に変わりました" > /dev/null
     ;;
 
