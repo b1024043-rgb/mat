@@ -1,0 +1,26 @@
+name: Discord通知
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  thread:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Discordのフォーラムにスレッドを立てる
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          NUMBER: ${{ github.event.issue.number }}
+          TITLE: ${{ github.event.issue.title }}
+          URL: ${{ github.event.issue.html_url }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name=$(printf '#%s %s' "$NUMBER" "$TITLE")
+          body=$(jq -n --arg n "$name" --arg c "$URL" '{thread_name: $n[0:100], content: $c}')
+          res=$(curl -sf -H "Content-Type: application/json" -d "$body" "$WEBHOOK?wait=true")
+          tid=$(echo "$res" | jq -r .channel_id)
+          gh issue comment "$NUMBER" -R "$GITHUB_REPOSITORY" --body "discord-thread-id: $tid"
