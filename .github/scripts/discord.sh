@@ -5,7 +5,8 @@
 # 決まり
 # - スレッドを持つのは「子を持つ Issue」と「親のいない Issue」だけ
 # - それ以外（親がいて子がいない Issue）は、親のスレッドに書き込む
-# - スレッド ID は、そのスレッドを持つ Issue に「discord-own-thread: 数字」のコメントで残す
+# - スレッド ID は、そのスレッドを持つ Issue に「<!-- discord-own-thread: 数字 -->」のコメントで残す
+#   （<!-- --> で囲むので Issue の画面には表示されない）
 set -euo pipefail
 
 REPO="$GITHUB_REPOSITORY"
@@ -47,7 +48,7 @@ parent_of()   {
 child_count() { api "repos/$REPO/issues/$1" --jq '.sub_issues_summary.total // 0'; }
 own_thread()  {
   api "repos/$REPO/issues/$1/comments" --paginate \
-    --jq ".[] | select(.body | startswith(\"$MARK\")) | .body" | head -n 1 | sed "s/^$MARK//"
+    --jq ".[] | select(.body | contains(\"$MARK\")) | .body" | head -n 1 | sed -E "s/.*$MARK([0-9]+).*/\\1/"
 }
 
 # この Issue がスレッドを持つか
@@ -61,7 +62,7 @@ ensure_thread() {
   tid=$(own_thread "$n")
   if [ -z "$tid" ]; then
     tid=$(post "" "$(url_of "$n")" "#$n $(title_of "$n")")
-    gh issue comment "$n" -R "$REPO" --body "$MARK$tid" > /dev/null
+    gh issue comment "$n" -R "$REPO" --body "<!-- $MARK$tid -->" > /dev/null
   fi
   echo "$tid"
 }
@@ -129,7 +130,7 @@ case "$EVENT_ACTION" in
         --jq '.[] | select(.pull_request | not) | .number'); do
       for cid in $(api "repos/$REPO/issues/$n/comments" --paginate \
           --jq ".[] | select(.user.login == \"github-actions[bot]\")
-                    | select((.body | startswith(\"discord-thread-id: \")) or (.body | startswith(\"$MARK\")))
+                    | select((.body | contains(\"discord-thread-id: \")) or (.body | contains(\"$MARK\")))
                     | .id"); do
         api -X DELETE "repos/$REPO/issues/comments/$cid"
       done
