@@ -27,9 +27,7 @@
 
 ## よくある失敗
 
-## デザイン
-- 見た目のルールは docs/design-rules.md、デザインのIssueの書き方は
-docs/issue-rules.md にある。画面・部品・Figma・Issueに関わる作業では先に読むこと
+
 
 
 
