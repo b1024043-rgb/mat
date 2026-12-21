@@ -142,3 +142,6 @@ issueの実装が終わったら、AIは次の3つを質問する。
 ## AIが間違えたときの記録
 
 （例）- 〇〇のときは△△する
+## デザイン
+- 見た目のルールは docs/design-rules.md、デザインのIssueの書き方は
+docs/issue-rules.md にある。画面・部品・Figma・Issueに関わる作業では先に読むこと
