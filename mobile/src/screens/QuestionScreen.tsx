@@ -18,8 +18,7 @@ const styles = StyleSheet.create({
 
         flex: 1,//画面いっぱいに表示する
         backgroundColor: '#E5E5EA'//Figmaで指定された背景色
-        //alignItems: 'center',//左右：真ん中
-        // justifyContent: 'center',//上下：真ん中
+        
     },
     progressTrack: {  //進捗バーの背景
         marginTop: 91,
